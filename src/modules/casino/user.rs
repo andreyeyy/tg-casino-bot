@@ -3,9 +3,9 @@ use rand::RngExt;
 use rand::random;
 
 use crate::time::{unixtime, display_time};
-use crate::casino::bet_configuration::BetConfiguration;
+use crate::casino::bet_configuration::{BetConfiguration, BetAmount};
 
-const MIN_BET_REWARD: i64 = 2;
+const MIN_BET_REWARD: i64 = 1;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UserAccountInfo {
@@ -54,6 +54,7 @@ impl User {
     }
 
     pub fn balance(&self) -> i64 {self.balance}
+    pub fn top_balance(&self) -> i64 {self.highest_balance}
     pub fn name(&self) -> &str {&self.account.name}
     pub fn handle(&self) -> Option<&str> {self.account.handle.as_deref()}
 
@@ -108,14 +109,19 @@ impl User {
     /// Places a bet for the user
     pub fn bet(&mut self, bet: BetConfiguration) -> String {
 
-        if self.balance < bet.amount() {
+        let amount: i64 = match bet.amount() {
+            BetAmount::Amount(a) => *a,
+            BetAmount::AllIn => self.balance,
+        };
+
+        if self.balance < amount || amount <= 0 {
             let bal = self.display_balance();
             return format!("⚠️ Не хватает денег. {bal}");
         }
 
         let p = 1.0 - bet.risk();
         let edge = 0.97;
-        let reward = (bet.amount() as f64 * edge * (1.0 - p) / p) as i64;
+        let reward = (amount as f64 * edge * (1.0 - p) / p) as i64;
 
         if reward <= MIN_BET_REWARD {
             return format!("⚠️ Слишком слабая ставка");
@@ -125,7 +131,7 @@ impl User {
         if random::<f64>() < p {
             reward
         } else {
-            -bet.amount()
+            -amount
         };
 
         self.number_of_bets_placed += 1;
@@ -228,7 +234,7 @@ pub fn format_money(amount: i64) -> String {
 fn bet_message(amount: i64) -> String {
     let formatted_amount_abs = format_money(amount.abs());
     if amount > 10_000_000 {
-        format!("🌌🌘🌗🌕🌓🌒🌌\nС̷̺̰̺̩̠͕̭͈̮̈́̒̅̋̅͗̈͘В̷̰̑̆̔̿̎̽̈́͠Ё̷͔̦̤̣̟̬̪͔̯́̿͛́Р̵̫͛̏̇̾̏̑̄̽̀̎͠Х̶̬̭̱̤̳̱̞͚̼̟̉̑̽̌́̒̓̐̍̔ ̷̹̱́̓͐̎͆̒̅̚͝͝О̶̨͓̩̩͌̅̃̅̇͘М̶̀͒́͂͐̀̾̕͜ͅЕ̷̟̼͎̉̂͛̎Ѓ̵̢̢̞͓̜͖ͅА̷̟̼̪͉̻̀͠ ̶̢͖̭͙͑̊̌͑̆̔̎͠͝͝Б̸͉̹̤̲̲͉̃̃̇О̵̢̡̥͂́͑̐̀̿̆̓̕Ж̵̨̱̭͙̹͕̇̾̅̃Е̷̜͎͉̗͇̹̥͚̅́̈́͋̄͝С̸̬̰̋̋Т̶̰̥́͌͑̌̉̚В̴̼̳͖̲͓̺̓̅͂̓̀̎͘Е̵̯̗̝̩͙̏̅̑͌̈́̉͑̓͛̚Н̷̡̹̝͓̮͈͖̹̺̀̆̿̈́͋̾͒̊̕Н̶̠͊̂̓͊͊̆͝Ы̸̮̟͉̟͐Й̵̧̡͉̥̫̤͚͈͚̝̈́́͐͗̃̊̊̆̍́͌ ̷͎̩̭͎͎̯̄̏̀̒̿͗́̿͂͝В̷̛̞̩̰̲̼̥̺͎͓̉͌̈́̅̉͑̈́̔͠͝Ы̷̡̛͕̱͎̫̬͓̝͉͐͗́ͅИ̶̡̲̟̮̃̽̃Г̶̡͇͇̫̻̮͗͘Р̵̢̢̛͕̺̬̤͉̖̦̜̰͌̆̅̊̈́͠͠Ы̸̨̼̝̮̭̪̝̽̌͑͂͠͝Ш̴̧̛̬̩̣̏̌̍̎̉̏̚ {}!!!!!\n🌌🌘🌗🌕🌓🌒🌌", formatted_amount_abs)
+        format!("🌑🌘🌗🌕🌓🌒🌑\nС̷̺̰̺̩̠͕̭͈̮̈́̒̅̋̅͗̈͘В̷̰̑̆̔̿̎̽̈́͠Ё̷͔̦̤̣̟̬̪͔̯́̿͛́Р̵̫͛̏̇̾̏̑̄̽̀̎͠Х̶̬̭̱̤̳̱̞͚̼̟̉̑̽̌́̒̓̐̍̔ ̷̹̱́̓͐̎͆̒̅̚͝͝О̶̨͓̩̩͌̅̃̅̇͘М̶̀͒́͂͐̀̾̕͜ͅЕ̷̟̼͎̉̂͛̎Ѓ̵̢̢̞͓̜͖ͅА̷̟̼̪͉̻̀͠ ̶̢͖̭͙͑̊̌͑̆̔̎͠͝͝Б̸͉̹̤̲̲͉̃̃̇О̵̢̡̥͂́͑̐̀̿̆̓̕Ж̵̨̱̭͙̹͕̇̾̅̃Е̷̜͎͉̗͇̹̥͚̅́̈́͋̄͝С̸̬̰̋̋Т̶̰̥́͌͑̌̉̚В̴̼̳͖̲͓̺̓̅͂̓̀̎͘Е̵̯̗̝̩͙̏̅̑͌̈́̉͑̓͛̚Н̷̡̹̝͓̮͈͖̹̺̀̆̿̈́͋̾͒̊̕Н̶̠͊̂̓͊͊̆͝Ы̸̮̟͉̟͐Й̵̧̡͉̥̫̤͚͈͚̝̈́́͐͗̃̊̊̆̍́͌ ̷͎̩̭͎͎̯̄̏̀̒̿͗́̿͂͝В̷̛̞̩̰̲̼̥̺͎͓̉͌̈́̅̉͑̈́̔͠͝Ы̷̡̛͕̱͎̫̬͓̝͉͐͗́ͅИ̶̡̲̟̮̃̽̃Г̶̡͇͇̫̻̮͗͘Р̵̢̢̛͕̺̬̤͉̖̦̜̰͌̆̅̊̈́͠͠Ы̸̨̼̝̮̭̪̝̽̌͑͂͠͝Ш̴̧̛̬̩̣̏̌̍̎̉̏̚ {}!!!!!\n🌑🌘🌗🌕🌓🌒🌑", formatted_amount_abs)
     }
     else if amount > 1_000_000 {
         format!("🌌🌌🌌🌌🌌🌌🌌\nОМЕГА БЕСКОНЕЧНЫЙ ВЫИГРЫШ БОГА {}!!!!!\n🌌🌌🌌🌌🌌🌌🌌", formatted_amount_abs)

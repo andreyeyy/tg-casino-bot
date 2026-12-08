@@ -1,24 +1,32 @@
 use crate::casino::text;
 
 #[derive(Debug)]
+pub enum BetAmount {
+    Amount(i64),
+    AllIn,
+}
+
+#[derive(Debug)]
 pub struct BetConfiguration {
-    amount: i64,
+    amount: BetAmount,
     risk: f64,
 }
 
 impl BetConfiguration {
-    pub fn new(amount: i64, risk: u64) -> Result<Self, String> {
-        if amount <= 0 {
-            Err(text::MIN_BET_AMOUNT.to_string())
+    pub fn new(amount: BetAmount, risk: u64) -> Result<Self, String> {
+        if risk < 20 || risk > 99 {
+            return Err(text::INVALID_RISK.to_string());
         }
-        else if risk < 20 || risk > 99 {
-            Err(text::INVALID_RISK.to_string())
+
+        if let BetAmount::Amount(a) = amount && a <= 0 {
+            return Err(text::MIN_BET_AMOUNT.to_string());
+            
         }
-        else {
-            let risk = risk as f64 / 100.0;
-            Ok(Self{amount, risk})
-        }
+
+        let risk = risk as f64 / 100.0;
+        Ok(Self{amount, risk})
     }
-    pub fn amount(&self) -> i64 {self.amount}
+
+    pub fn amount(&self) -> &BetAmount {&self.amount}
     pub fn risk(&self) -> f64 {self.risk}
 }

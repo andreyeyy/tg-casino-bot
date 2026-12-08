@@ -7,8 +7,12 @@ use std::path::{PathBuf, Path};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+use crate::casino::user::format_money;
 use crate::casino::user::UserAccountInfo;
 use crate::time;
+use crate::time::display_time;
+
+const TOP_PLAYERS_DISPLAYED: u64 = 10;
 
 #[derive(Debug, Serialize, Deserialize)]
 /// Contains all users
@@ -120,22 +124,43 @@ impl UserDatabase {
         self.users.iter().map(|(_k, v)| v).collect()
     }
 
-    /// Returns a pretty string of the top 10 players by balance
-    pub fn display_top(&self) -> String {
+    /// Returns a pretty string of the top TOP_PLAYERS_DISPLAYED players
+    fn display_top_by<F, D>(&self, cmp: F, display: D) -> String
+        where F: Fn(&User, &User) -> std::cmp::Ordering,
+              D: Fn(&User) -> String {
+
         let mut users_vec = self.collect();
 
-        users_vec.sort_by(|a, b| b.balance().cmp(&a.balance()));
+        users_vec.sort_by(|a, b| cmp(b, a)); // Sort users in descending order
 
         let top_data: Vec<(String, String)> = users_vec
             .iter()
-            .take(10)
-            .map(|u| {
-                let bal = u.balance();
-                (u.name().to_string(), crate::casino::user::format_money(bal))
-            })
+            .take(TOP_PLAYERS_DISPLAYED as usize)
+            .map(|user| (user.name().to_string(), display(user)))
             .collect();
 
         format_top(&top_data)
+    }
+
+    pub fn display_top(&self) -> String {
+        "⭐️ Топ игроков\n".to_string() +
+        &self.display_top_by(
+            |u1, u2| u1.balance().cmp(&u2.balance()),
+            |u| format_money(u.balance()))
+    }
+
+    pub fn display_top_max(&self) -> String {
+        "🏆 Топ по рекордам\n".to_string() +
+        &self.display_top_by(
+            |u1, u2| u1.top_balance().cmp(&u2.top_balance()),
+            |u| format_money(u.top_balance()))
+    }
+
+    pub fn display_top_time(&self) -> String {
+        "👑 Топ по времени на первом месте\n".to_string() +
+        &self.display_top_by(
+            |u1, u2| u1.time_on_top_seconds.cmp(&u2.time_on_top_seconds),
+            |u| display_time(u.time_on_top_seconds))
     }
 }
 

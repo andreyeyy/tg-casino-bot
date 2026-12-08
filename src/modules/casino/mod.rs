@@ -8,7 +8,7 @@ use teloxide_macros::BotCommands;
 
 use crate::HandlerError;
 use crate::deletion_queue;
-use crate::casino::bet_configuration::BetConfiguration;
+use crate::casino::bet_configuration::{BetConfiguration, BetAmount};
 
 mod text;
 mod bet_configuration;
@@ -20,11 +20,14 @@ pub use user::*;
 #[command(rename_rule = "lowercase")]
 enum CasinoCommand {
     Bet{args: String},
-    Top,
     Gain,
     Bal,
     Info{handle: String},
     Help,
+    Top,
+    TopTime,
+    TopRecord,
+
 }
 
 pub fn handler() -> UpdateHandler<HandlerError> {
@@ -63,6 +66,7 @@ async fn handle(bot: Bot,
         name: sender.full_name().to_string(),
     };
 
+    let (response, save_db): (String, bool) =
     {
         let user =
         if let Some(user) = db_guard.get_user_mut(sender.id.0) {
@@ -80,31 +84,21 @@ async fn handle(bot: Bot,
 
         match command {
             CasinoCommand::Bet{args}=> {
-
                 match parse_bet_args(&args) {
-                    Ok(bet_config) => {
-                        deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &user.bet(bet_config)).await?;
-                    },
-                    Err(error_message) => {
-                        deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &error_message).await?;
-                        return Ok(());
-                    },
+
+                    Ok(bet_config) => (user.bet(bet_config), true),
+                    Err(error_message) => (error_message, false),
+
                 }
             }
-            CasinoCommand::Top =>{
-                deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &db_guard.display_top()).await?;
-                return Ok(());
-            }
-            CasinoCommand::Gain =>{
-                deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &user.gain()).await?;
-            }
-            CasinoCommand::Bal =>{
-                deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &user.display_balance()).await?;
-                return Ok(());
-            }
+            CasinoCommand::Top => (db_guard.display_top(), false),
+            CasinoCommand::TopTime => (db_guard.display_top_time(), false),
+            CasinoCommand::TopRecord => (db_guard.display_top_max(), false),
+            CasinoCommand::Gain => (user.gain(), true),
+            CasinoCommand::Bal => (user.display_balance(), false),
+
             CasinoCommand::Info{handle} =>{
-                let result_info =
-                if handle.is_empty() {
+                (if handle.is_empty() {
                     user.display_info()
                 }
                 else if let Some(found_user) = db_guard.search_user_by_handle(&handle) {
@@ -112,19 +106,19 @@ async fn handle(bot: Bot,
                 }
                 else {
                     text::USER_NOT_FOUND.to_string()
-                };
-
-                deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &result_info).await?;
-
-                return Ok(());
+                }, false)
             }
-            CasinoCommand::Help => {
-                deletion_queue::send_message(deletion_queue, bot, msg.chat.id, text::HELP).await?;
-            }
+            CasinoCommand::Help => (text::HELP.to_string(), false),
         }
+    };
+
+    deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &response).await?;
+
+    if save_db {
+        db_guard.save().expect("Error saving database");
+        log::info!("Saved database");
     }
-    db_guard.save().expect("Error saving database");
-    log::info!("Saved database");
+
     Ok(())
 }
 
@@ -132,20 +126,19 @@ async fn handle(bot: Bot,
 ///
 /// Returns error message if fails
 fn parse_bet_args(args: &str) -> Result<BetConfiguration, String> {
-    let mut parts = args.split_whitespace();
+    let parts: Vec<&str> = args.split_whitespace().collect();
 
-    if let (Some(Ok(amount)), Some(Ok(risk))) = (
-        parts.next().map(str::parse::<i64>),
-        parts.next().map(str::parse::<u64>),
-    ) && parts.next().is_none()
-    {
-        BetConfiguration::new(amount, risk)
+    if parts.len() != 2 {
+        return Err(text::USAGE.to_string());
     }
-    else {
-        Err(text::USAGE.to_string())
+
+    let risk: u64 = parts[1].parse().map_err(|_e| text::USAGE.to_string())?;
+
+    if parts[0] == "all" {
+        return BetConfiguration::new(BetAmount::AllIn, risk);
     }
+
+    let amount: i64 = parts[0].parse().map_err(|_e| text::USAGE.to_string())?;
+
+    BetConfiguration::new(BetAmount::Amount(amount), risk)
 }
-
-// pub async fn run(bot: Bot) {
-//
-// }
