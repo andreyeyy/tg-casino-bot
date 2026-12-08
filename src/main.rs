@@ -37,6 +37,8 @@ async fn main() -> Result<(), HandlerError> {
     env_logger::init();
     log::info!("Running the bot");
 
+    log::info!("CHAT_ID={}", std::env::var("CHAT_ID").expect("Provide CHAT_ID in env"));
+
     let conf = config::get();
     log::info!("{:?}", conf);
 

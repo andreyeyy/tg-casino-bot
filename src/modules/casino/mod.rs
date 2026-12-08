@@ -46,6 +46,11 @@ async fn handle(bot: Bot,
     else {return Ok(())};
     log::info!("Received message from {} (id={}): \"{}\"", sender.first_name, msg.id, msg.text().unwrap_or("(empty)"));
 
+    if msg.chat.id.0.to_string() != std::env::var("CHAT_ID").unwrap() {
+        log::warn!("Ignoring message from different chat: chat_id={}", msg.chat.id.0);
+        return Ok(());
+    }
+
     deletion_queue::push_to_queue(deletion_queue.clone(), msg.chat.id, msg.id).await;
 
     let mut db_guard = db.write().await;
