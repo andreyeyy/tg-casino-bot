@@ -149,7 +149,7 @@ fn format_top(data: &[(String, String)]) -> String {
             1 => "🥇",
             2 => "🥈",
             3 => "🥉",
-            _ => &format!("{i}.")
+            n => &format!("{n}.")
         };
 
         let (name, value) = place;
