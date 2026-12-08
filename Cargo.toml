@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 env_logger = "0.11.12"
 log = "0.4.35"
+openssl = { version = "0.10.82", features = ["vendored"] }
 
 rand = "0.10.4"
 serde = "1.0.229"
