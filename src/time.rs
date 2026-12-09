@@ -21,7 +21,7 @@ pub fn display_time(seconds: u64) -> String {
         let last = hours % 10;
 
         if hours == 1 {
-            "час".to_string()
+            format!("{hours} час")
         } else if (11..=14).contains(&last_two) {
             format!("{hours} часов")
         } else {
