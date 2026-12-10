@@ -143,21 +143,21 @@ impl UserDatabase {
     }
 
     pub fn display_top(&self) -> String {
-        "⭐️ Топ игроков\n".to_string() +
+        "⭐️ Топ игроков\n\n".to_string() +
         &self.display_top_by(
             |u1, u2| u1.balance().cmp(&u2.balance()),
             |u| format_money(u.balance()))
     }
 
     pub fn display_top_max(&self) -> String {
-        "🏆 Топ по рекордам\n".to_string() +
+        "🏆 Топ по рекордам\n\n".to_string() +
         &self.display_top_by(
             |u1, u2| u1.top_balance().cmp(&u2.top_balance()),
             |u| format_money(u.top_balance()))
     }
 
     pub fn display_top_time(&self) -> String {
-        "👑 Топ по времени на первом месте\n".to_string() +
+        "👑 Топ по времени на первом месте\n\n".to_string() +
         &self.display_top_by(
             |u1, u2| u1.time_on_top_seconds.cmp(&u2.time_on_top_seconds),
             |u| display_time(u.time_on_top_seconds))
