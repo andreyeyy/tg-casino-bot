@@ -86,9 +86,11 @@ pub async fn push_to_queue(queue: DeletionQueue, chat_id: ChatId, message_id: Me
 
     queue.push_back(message_deletion);
 
-    log::info!("Pushed message for deletion id={}", message_id);
+    let max_queue_size = config::get().max_deletion_queue_size;
 
-    if queue.len() > config::get().max_deletion_queue_size {
+    log::info!("[queue size {}/{}] Pushed message for deletion id={}", queue.len(), max_queue_size, message_id);
+
+    if queue.len() > max_queue_size {
         let unprocessed_deletion = queue.pop_front().unwrap();
         log::warn!("Queue reached max size. Ignoring id={}", unprocessed_deletion.message_id);
     }
@@ -97,7 +99,7 @@ pub async fn push_to_queue(queue: DeletionQueue, chat_id: ChatId, message_id: Me
 pub async fn send_message(queue: DeletionQueue, bot: Bot, chat_id: ChatId, text: &str) -> Result<Message, RequestError> {
     let msg = bot.send_message(chat_id, text).await?;
 
-    log::info!("Sent message (id={}): \"{}...\"", msg.id, text.chars().take(20).collect::<String>().replace('\n', " "));
+    log::info!("Sent message (id={}): \"{}...\"", msg.id, text.chars().collect::<String>().replace('\n', " "));
 
     push_to_queue(queue, chat_id, msg.id).await;
 

@@ -7,7 +7,7 @@ use std::path::{PathBuf, Path};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::casino::user::format_money;
+use crate::casino::text::format_money;
 use crate::casino::user::UserAccountInfo;
 use crate::time;
 use crate::time::display_time;

@@ -1,5 +1,6 @@
 #![allow(unreachable_code)] // Suppressing BotCommands warning
 
+mod gain;
 mod user;
 mod user_database;
 
@@ -15,6 +16,7 @@ mod bet_configuration;
 
 pub use user_database::*;
 pub use user::*;
+pub use gain::*;
 
 #[derive(Clone, BotCommands)]
 #[command(rename_rule = "lowercase")]

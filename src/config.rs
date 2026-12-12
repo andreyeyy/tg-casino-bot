@@ -4,8 +4,6 @@ use std::{fs, sync::OnceLock};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Config {
-    pub gain_min_wait_time_hours: u64,
-    pub gain_max_wait_time_hours: u64,
     pub max_deletion_queue_size: usize,
     pub deletion_time_seconds: u64,
 }
@@ -13,8 +11,6 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            gain_min_wait_time_hours: 7,
-            gain_max_wait_time_hours: 10,
             max_deletion_queue_size: 10_000,
             deletion_time_seconds: 60,
         }

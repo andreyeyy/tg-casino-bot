@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
-use rand::RngExt;
 use rand::random;
 
 use crate::time::{unixtime, display_time};
 use crate::casino::bet_configuration::{BetConfiguration, BetAmount};
+use crate::casino::GainTier;
+use crate::casino::text::*;
 
 const MIN_BET_REWARD: i64 = 1;
 
@@ -32,6 +33,9 @@ pub struct User {
 
     next_gain_unixtime: u64,
 
+    #[serde(default)]
+    next_gain_tier: GainTier,
+
     best_win: Option<BetRecord>,
     worst_loss: Option<BetRecord>,
 }
@@ -47,6 +51,7 @@ impl User {
             number_of_bets_placed: 0,
 
             next_gain_unixtime: 0,
+            next_gain_tier: GainTier::default(),
 
             best_win: None,
             worst_loss: None,
@@ -70,40 +75,27 @@ impl User {
         }
     }
 
-    fn gain_amount() -> i64 {
-        let mut rng = rand::rng();
-
-        let x: f64 = -10.0 * rng.random::<f64>().ln();
-        let amount = 50 + (5.0 * x) as i64;
-        return amount;
-    }
-
-    fn gain_timeout() -> u64 {
-        let mut rng = rand::rng();
-
-        let config = crate::config::get();
-        let min_wait_time = config.gain_min_wait_time_hours;
-        let max_wait_time = config.gain_max_wait_time_hours;
-
-        3600 * rng.random_range(min_wait_time..max_wait_time)
-    }
-
     /// Gives some money to the user, returns message
     pub fn gain(&mut self) -> String {
         let time = unixtime();
         
         if time < self.next_gain_unixtime {
-            let next_gain = display_time(self.next_gain_unixtime - time);
-            return format!("⏳ Следующее начисление доступно через {next_gain}");
+            let seconds_left = self.next_gain_unixtime - time;
+            return self.next_gain_tier.wait_message(seconds_left);
         }
 
-        let amount_gained = Self::gain_amount();
+        let gain_reward = self.next_gain_tier.reward();
 
-        self.balance += amount_gained;
+        self.balance += gain_reward.amount;
         self.update_highest_balance();
-        self.next_gain_unixtime = time + Self::gain_timeout();
 
-        return format!("🟩 Начислено {}!", format_money(amount_gained));
+        let next_gain = GainTier::random();
+
+        self.next_gain_unixtime = time + next_gain.timeout_seconds();
+
+        self.next_gain_tier = next_gain;
+
+        return gain_reward.message;
     }
 
     /// Places a bet for the user
@@ -201,93 +193,3 @@ impl User {
         res
     }
 }
-
-/// 25330025 -> $25,330,025
-pub fn format_money(amount: i64) -> String {
-    let mut result = String::new();
-
-    if amount < 0 {
-        result.push('-');
-    }
-    let amount = amount.abs();
-
-    result.push('$');
-
-    let mut reverse_buffer = String::new();
-    for (i, digit) in amount.to_string().chars().rev().enumerate() {
-        reverse_buffer.push(digit);
-
-        if i % 3 == 2 {
-            reverse_buffer.push(',');
-        }
-    }
-    if reverse_buffer.chars().last() == Some(',') {
-        reverse_buffer.pop().unwrap();
-    }
-
-    result.push_str(&reverse_buffer.chars().rev().collect::<String>());
-
-    result
-}
-
-/// Returns congratulations message for winning/losing 'amount'
-fn bet_message(amount: i64) -> String {
-    let formatted_amount_abs = format_money(amount.abs());
-    if amount > 10_000_000 {
-        format!("🌑🌘🌗🌕🌓🌒🌑\nС̷̺̰̺̩̠͕̭͈̮̈́̒̅̋̅͗̈͘В̷̰̑̆̔̿̎̽̈́͠Ё̷͔̦̤̣̟̬̪͔̯́̿͛́Р̵̫͛̏̇̾̏̑̄̽̀̎͠Х̶̬̭̱̤̳̱̞͚̼̟̉̑̽̌́̒̓̐̍̔ ̷̹̱́̓͐̎͆̒̅̚͝͝О̶̨͓̩̩͌̅̃̅̇͘М̶̀͒́͂͐̀̾̕͜ͅЕ̷̟̼͎̉̂͛̎Ѓ̵̢̢̞͓̜͖ͅА̷̟̼̪͉̻̀͠ ̶̢͖̭͙͑̊̌͑̆̔̎͠͝͝Б̸͉̹̤̲̲͉̃̃̇О̵̢̡̥͂́͑̐̀̿̆̓̕Ж̵̨̱̭͙̹͕̇̾̅̃Е̷̜͎͉̗͇̹̥͚̅́̈́͋̄͝С̸̬̰̋̋Т̶̰̥́͌͑̌̉̚В̴̼̳͖̲͓̺̓̅͂̓̀̎͘Е̵̯̗̝̩͙̏̅̑͌̈́̉͑̓͛̚Н̷̡̹̝͓̮͈͖̹̺̀̆̿̈́͋̾͒̊̕Н̶̠͊̂̓͊͊̆͝Ы̸̮̟͉̟͐Й̵̧̡͉̥̫̤͚͈͚̝̈́́͐͗̃̊̊̆̍́͌ ̷͎̩̭͎͎̯̄̏̀̒̿͗́̿͂͝В̷̛̞̩̰̲̼̥̺͎͓̉͌̈́̅̉͑̈́̔͠͝Ы̷̡̛͕̱͎̫̬͓̝͉͐͗́ͅИ̶̡̲̟̮̃̽̃Г̶̡͇͇̫̻̮͗͘Р̵̢̢̛͕̺̬̤͉̖̦̜̰͌̆̅̊̈́͠͠Ы̸̨̼̝̮̭̪̝̽̌͑͂͠͝Ш̴̧̛̬̩̣̏̌̍̎̉̏̚ {}!!!!!\n🌑🌘🌗🌕🌓🌒🌑", formatted_amount_abs)
-    }
-    else if amount > 1_000_000 {
-        format!("🌌🌌🌌🌌🌌🌌🌌\nОМЕГА БЕСКОНЕЧНЫЙ ВЫИГРЫШ БОГА {}!!!!!\n🌌🌌🌌🌌🌌🌌🌌", formatted_amount_abs)
-    }
-    else if amount > 100_000 {
-        format!("🟩💥🟩💥🟩💥🟩\nГАЛАКТИЧЕСКИЙ ВЫИГРЫШ {}!!!!!\n🟩💥🟩💥🟩💥🟩", formatted_amount_abs)
-    }
-    else if amount > 10_000 {
-        format!("🟩🟩🟩 УЛЬТРА ВЫИГРЫШ {}!!! 🟩🟩🟩", formatted_amount_abs)
-    }
-    else if amount > 1_000{
-        format!("🟩🟩 Ты выиграл {}!!! 🟩🟩", formatted_amount_abs)
-    }
-    else if amount >= 0{
-        format!("🟩 Ты выиграл {}!", formatted_amount_abs)
-    }
-    else {
-        format!("🟥 Ты проиграл {}...", formatted_amount_abs)
-    }
-}
-
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn format_money1() {
-        assert_eq!(format_money(0), "$0");
-    }
-    #[test]
-    fn format_money2() {
-        assert_eq!(format_money(1), "$1");
-    }
-    #[test]
-    fn format_money3() {
-        assert_eq!(format_money(1_000), "$1,000");
-    }
-    #[test]
-    fn format_money4() {
-        assert_eq!(format_money(10_000), "$10,000");
-    }
-    #[test]
-    fn format_money5() {
-        assert_eq!(format_money(100_000), "$100,000");
-    }
-    #[test]
-    fn format_money6() {
-        assert_eq!(format_money(1_234_567), "$1,234,567");
-    }
-    #[test]
-    fn format_money7() {
-        assert_eq!(format_money(-1_234_567), "-$1,234,567");
-    }
-}
-
