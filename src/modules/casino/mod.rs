@@ -124,7 +124,7 @@ async fn handle(bot: Bot,
     Ok(())
 }
 
-/// "20 50" -> BetConfiguration {amount: 20, risk: 50}
+/// "20 50" -> BetConfiguration {amount: 20, risk: 0.50}
 ///
 /// Returns error message if fails
 fn parse_bet_args(args: &str) -> Result<BetConfiguration, String> {
@@ -144,3 +144,5 @@ fn parse_bet_args(args: &str) -> Result<BetConfiguration, String> {
 
     BetConfiguration::new(BetAmount::Amount(amount), risk)
 }
+
+

@@ -30,7 +30,7 @@ impl GainTier {
         if random < 0.005 {
             GainTier::GalacticGain
         }
-        else if random < 0.06 {
+        else if random < 0.03 {
             GainTier::MegaGain
         }
         else {
@@ -42,7 +42,7 @@ impl GainTier {
 
         let multiplier = match self {
             GainTier::Normal => 1,
-            GainTier::MegaGain => 6,
+            GainTier::MegaGain => 11,
             GainTier::GalacticGain=> 50,
         };
 
