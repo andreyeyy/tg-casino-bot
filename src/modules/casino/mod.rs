@@ -21,13 +21,27 @@ pub use gain::*;
 #[derive(Clone, BotCommands)]
 #[command(rename_rule = "lowercase")]
 enum CasinoCommand {
+    #[command(aliases = ["b"])]
     Bet{args: String},
+
+    #[command(aliases = ["g"])]
     Gain,
+
     Bal,
+
+    #[command(aliases = ["i"])]
     Info{handle: String},
+
+    #[command(aliases = ["h"])]
     Help,
+
+    #[command(aliases = ["t"])]
     Top,
+
+    #[command(aliases = ["tt"])]
     TopTime,
+
+    #[command(aliases = ["tr"])]
     TopRecord,
 
 }
