@@ -9,7 +9,7 @@ use teloxide_macros::BotCommands;
 
 use crate::HandlerError;
 use crate::deletion_queue;
-use crate::casino::bet_configuration::{BetConfiguration, BetAmount};
+use crate::casino::bet_configuration::BetConfiguration;
 
 mod text;
 mod bet_configuration;
@@ -100,8 +100,7 @@ async fn handle(bot: Bot,
 
         match command {
             CasinoCommand::Bet{args}=> {
-                match parse_bet_args(&args) {
-
+                match BetConfiguration::parse(&args) {
                     Ok(bet_config) => (user.bet(bet_config), true),
                     Err(error_message) => (error_message, false),
 
@@ -137,26 +136,4 @@ async fn handle(bot: Bot,
 
     Ok(())
 }
-
-/// "20 50" -> BetConfiguration {amount: 20, risk: 0.50}
-///
-/// Returns error message if fails
-fn parse_bet_args(args: &str) -> Result<BetConfiguration, String> {
-    let parts: Vec<&str> = args.split_whitespace().collect();
-
-    if parts.len() != 2 {
-        return Err(text::USAGE.to_string());
-    }
-
-    let risk: u64 = parts[1].parse().map_err(|_e| text::USAGE.to_string())?;
-
-    if parts[0] == "all" {
-        return BetConfiguration::new(BetAmount::AllIn, risk);
-    }
-
-    let amount: i64 = parts[0].parse().map_err(|_e| text::USAGE.to_string())?;
-
-    BetConfiguration::new(BetAmount::Amount(amount), risk)
-}
-
 

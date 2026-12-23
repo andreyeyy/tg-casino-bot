@@ -104,6 +104,7 @@ impl User {
         let amount: i64 = match bet.amount() {
             BetAmount::Amount(a) => *a,
             BetAmount::AllIn => self.balance,
+            BetAmount::Half=> self.balance / 2,
         };
 
         if self.balance < amount || amount <= 0 {
@@ -112,7 +113,7 @@ impl User {
         }
 
         let p = 1.0 - bet.risk();
-        let edge = 0.97;
+        let edge = 0.99;
         let reward = (amount as f64 * edge * (1.0 - p) / p) as i64;
 
         if reward <= MIN_BET_REWARD {

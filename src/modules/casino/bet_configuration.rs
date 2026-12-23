@@ -4,6 +4,7 @@ use crate::casino::text;
 pub enum BetAmount {
     Amount(i64),
     AllIn,
+    Half,
 }
 
 #[derive(Debug)]
@@ -25,6 +26,27 @@ impl BetConfiguration {
 
         let risk = risk as f64 / 100.0;
         Ok(Self{amount, risk})
+    }
+
+    pub fn parse(args: &str) -> Result<Self, String> {
+        let parts: Vec<&str> = args.split_whitespace().collect();
+
+        if parts.len() != 2 {
+            return Err(text::USAGE.to_string());
+        }
+
+        let risk: u64 = parts[1].parse().map_err(|_e| text::USAGE.to_string())?;
+
+        if parts[0] == "all" {
+            return BetConfiguration::new(BetAmount::AllIn, risk);
+        }
+        if parts[0] == "half" {
+            return BetConfiguration::new(BetAmount::Half, risk);
+        }
+
+        let amount: i64 = parts[0].parse().map_err(|_e| text::USAGE.to_string())?;
+
+        Self::new(BetAmount::Amount(amount), risk)
     }
 
     pub fn amount(&self) -> &BetAmount {&self.amount}

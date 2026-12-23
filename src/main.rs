@@ -35,7 +35,7 @@ fn handlers() -> UpdateHandler<HandlerError> {
 #[tokio::main]
 async fn main() -> Result<(), HandlerError> {
     env_logger::init();
-    log::info!("Running the bot");
+    log::info!("Running {} v{}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 
     log::info!("CHAT_ID={}", std::env::var("CHAT_ID").expect("Provide CHAT_ID in env"));
 
