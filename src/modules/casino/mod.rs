@@ -44,6 +44,8 @@ enum CasinoCommand {
     #[command(aliases = ["tr"])]
     TopRecord,
 
+    #[command(aliases = ["s"])]
+    Share{args: String},
 }
 
 pub fn handler() -> UpdateHandler<HandlerError> {
@@ -59,10 +61,9 @@ async fn handle(bot: Bot,
         deletion_queue: crate::deletion_queue::DeletionQueue) 
         -> Result<(), HandlerError> {
 
-    let sender = if let Some(sender) = &msg.from {
-        sender
-    }
+    let sender = if let Some(sender) = &msg.from {sender}
     else {return Ok(())};
+
     log::info!("Received message from {} (id={}): \"{}\"", sender.first_name, msg.id, msg.text().unwrap_or("(empty)"));
 
     if msg.chat.id.0.to_string() != std::env::var("CHAT_ID").unwrap() {
@@ -72,9 +73,9 @@ async fn handle(bot: Bot,
 
     deletion_queue::push_to_queue(deletion_queue.clone(), msg.chat.id, msg.id).await;
 
-    let mut db_guard = db.write().await;
+    let mut db = db.write().await;
 
-    db_guard.update_time_on_top();
+    db.update_time_on_top();
 
     let user_info = UserAccountInfo {
         id: sender.id.0,
@@ -82,57 +83,61 @@ async fn handle(bot: Bot,
         name: sender.full_name().to_string(),
     };
 
-    let (response, save_db): (String, bool) =
+    let response: String =
     {
         let user =
-        if let Some(user) = db_guard.get_user_mut(sender.id.0) {
+        if let Some(user) = db.get_user_mut(sender.id.0) {
+            user.update_activity();
             user.update_info(user_info);
             user
         }
         else {
             log::info!("Adding new user: {}", user_info.name.clone());
-            db_guard.add_user(user_info);
-            db_guard.save().expect("Error saving database");
+            db.add_user(user_info);
+            db.save().expect("Error saving database");
 
             bot.send_message(msg.chat.id, text::WELCOME).await?;
             return Ok(());
         };
 
         match command {
+            CasinoCommand::Top => db.display_top(),
+            CasinoCommand::TopTime => db.display_top_time(),
+            CasinoCommand::TopRecord => db.display_top_max(),
+            CasinoCommand::Gain => user.gain(),
+            CasinoCommand::Bal => user.display_balance(),
+            CasinoCommand::Help => text::HELP.to_string(),
+
             CasinoCommand::Bet{args}=> {
                 match BetConfiguration::parse(&args) {
-                    Ok(bet_config) => (user.bet(bet_config), true),
-                    Err(error_message) => (error_message, false),
+                    Ok(bet_config) => user.bet(bet_config),
+                    Err(error_message) => error_message,
 
                 }
             }
-            CasinoCommand::Top => (db_guard.display_top(), false),
-            CasinoCommand::TopTime => (db_guard.display_top_time(), false),
-            CasinoCommand::TopRecord => (db_guard.display_top_max(), false),
-            CasinoCommand::Gain => (user.gain(), true),
-            CasinoCommand::Bal => (user.display_balance(), false),
+            CasinoCommand::Share{args} => {
+                match args.parse::<i64>() {
+                    Ok(amount) => db.share(sender.id.0, amount).expect("User is in database"),
+                    Err(_e) => format!("⚠️ Использование:\n/share [количество]"),
+                }
+            },
 
-            CasinoCommand::Info{handle} =>{
-                (if handle.is_empty() {
+            CasinoCommand::Info{handle} =>
+                if handle.is_empty() {
                     user.display_info()
                 }
-                else if let Some(found_user) = db_guard.search_user_by_handle(&handle) {
+                else if let Some(found_user) = db.search_user_by_handle(&handle) {
                     found_user.display_info()
                 }
-                else {
-                    text::USER_NOT_FOUND.to_string()
-                }, false)
-            }
-            CasinoCommand::Help => (text::HELP.to_string(), false),
+                else {text::USER_NOT_FOUND.to_string()}
+            
         }
     };
 
     deletion_queue::send_message(deletion_queue, bot, msg.chat.id, &response).await?;
 
-    if save_db {
-        db_guard.save().expect("Error saving database");
-        log::info!("Saved database");
-    }
+    db.save().expect("Error saving database");
+    log::info!("Saved database");
 
     Ok(())
 }

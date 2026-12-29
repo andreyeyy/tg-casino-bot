@@ -7,7 +7,7 @@ use std::path::{PathBuf, Path};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::casino::text::format_money;
+use crate::casino::text;
 use crate::casino::user::UserAccountInfo;
 use crate::time;
 use crate::time::display_time;
@@ -91,7 +91,7 @@ impl UserDatabase {
         self.users
             .iter_mut()
             .map(|(_k, v)| v)
-            .max_by_key(|u| u.balance())
+            .max_by_key(|u| u.balance)
     }
 
     /// Updates the time_on_top_seconds field of the top player
@@ -104,6 +104,52 @@ impl UserDatabase {
             top_player.time_on_top_seconds += time_elapsed;
         }
         self.last_time_on_top_check = now;
+    }
+
+    /// Distributes 'amount' from user with 'from_id' 
+    /// across all active users
+    ///
+    /// Returns None if the user doesn't exist
+    pub fn share(&mut self, from_id: u64, amount: i64) -> Option<String> {
+
+        let recepients: Vec<u64> = self.users
+            .iter()
+            .filter(|(id, user)| user.is_active() && **id != from_id)
+            .map(|(id, _)| *id)
+            .collect();
+
+        let recepients_count = recepients.len() as i64;
+
+        if recepients_count < 1 {
+            return Some(text::NO_ACTIVE_USERS.to_string());
+        }
+
+        if amount < recepients_count {
+            return Some(format!("⚠️ Минимальная сумма для раздачи {}.", text::format_money(recepients_count)));
+        }
+
+        let sender = self.users.get_mut(&from_id)?;
+        if let Err(e) = sender.check_balance(amount) {return Some(e);}
+
+        let user_receive_amount = amount / recepients_count;
+        let total_share_amount = user_receive_amount * recepients_count;
+
+        sender.balance -= total_share_amount;
+
+        for id in &recepients{
+            let recepient = self.users.get_mut(id).expect("User is in database");
+            recepient.balance += user_receive_amount;
+        }
+
+        let mut recepient_names = recepients.iter()
+            .map(|id| self.users[id].name())
+            .collect::<Vec<_>>();
+
+        recepient_names.sort();
+
+        let recepient_names_list = recepient_names.join(", ");
+
+        Some(format!("🟩 Раздано каждому по {}:\n{recepient_names_list}", text::format_money(user_receive_amount)))
     }
 
     /// Returns the user who has the given handle
@@ -121,7 +167,7 @@ impl UserDatabase {
 
     /// Returns a vec of all users
     fn collect(&self) -> Vec<&User> {
-        self.users.iter().map(|(_k, v)| v).collect()
+        self.users.values().collect()
     }
 
     /// Returns a pretty string of the top TOP_PLAYERS_DISPLAYED players
@@ -145,15 +191,15 @@ impl UserDatabase {
     pub fn display_top(&self) -> String {
         "⭐️ Топ игроков\n\n".to_string() +
         &self.display_top_by(
-            |u1, u2| u1.balance().cmp(&u2.balance()),
-            |u| format_money(u.balance()))
+            |u1, u2| u1.balance.cmp(&u2.balance),
+            |u| text::format_money(u.balance))
     }
 
     pub fn display_top_max(&self) -> String {
         "🏆 Топ по рекордам\n\n".to_string() +
         &self.display_top_by(
             |u1, u2| u1.top_balance().cmp(&u2.top_balance()),
-            |u| format_money(u.top_balance()))
+            |u| text::format_money(u.top_balance()))
     }
 
     pub fn display_top_time(&self) -> String {

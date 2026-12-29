@@ -87,8 +87,6 @@ mod tests {
     const N_GAINS: usize = 1_000_000;
 
     fn old_gain_amount() -> i64 {
-        let mut rng = rand::rng();
-
         let x: f64 = -10.0 * rand::random::<f64>().ln();
         let amount = 50 + (5.0 * x) as i64;
         return amount;

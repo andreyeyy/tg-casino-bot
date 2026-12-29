@@ -7,6 +7,7 @@ use crate::casino::GainTier;
 use crate::casino::text::*;
 
 const MIN_BET_REWARD: i64 = 1;
+const INACTIVE_AFTER_SECONDS: u64 = 14 * (24 * 3600); // 14 days
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UserAccountInfo {
@@ -26,7 +27,7 @@ pub struct BetRecord {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct User {
     account: UserAccountInfo,
-    balance: i64,
+    pub balance: i64,
     highest_balance: i64,
     pub time_on_top_seconds: u64,
     number_of_bets_placed: u64,
@@ -35,6 +36,9 @@ pub struct User {
 
     #[serde(default)]
     next_gain_tier: GainTier,
+
+    #[serde(default="unixtime")]
+    last_active: u64,
 
     best_win: Option<BetRecord>,
     worst_loss: Option<BetRecord>,
@@ -53,12 +57,13 @@ impl User {
             next_gain_unixtime: 0,
             next_gain_tier: GainTier::default(),
 
+            last_active: unixtime(),
+
             best_win: None,
             worst_loss: None,
         }
     }
 
-    pub fn balance(&self) -> i64 {self.balance}
     pub fn top_balance(&self) -> i64 {self.highest_balance}
     pub fn name(&self) -> &str {&self.account.name}
     pub fn handle(&self) -> Option<&str> {self.account.handle.as_deref()}
@@ -98,6 +103,30 @@ impl User {
         return gain_reward.message;
     }
 
+    /// Returns Ok(()) if the user has at least 'amount'
+    ///
+    /// Returns Err(string) otherwise.
+    pub fn check_balance(&self, amount: i64) -> Result<(), String> {
+        if self.balance < amount || amount <= 0 {
+            Err(format!("⚠️ Не хватает денег. {}", self.display_balance()))
+        }
+        else {
+            Ok(())
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        let now = unixtime();
+
+        let time_inactive = now - self.last_active;
+
+        time_inactive < INACTIVE_AFTER_SECONDS
+    }
+
+    pub fn update_activity(&mut self) {
+        self.last_active = unixtime();
+    }
+
     /// Places a bet for the user
     pub fn bet(&mut self, bet: BetConfiguration) -> String {
 
@@ -107,10 +136,7 @@ impl User {
             BetAmount::Half=> self.balance / 2,
         };
 
-        if self.balance < amount || amount <= 0 {
-            let bal = self.display_balance();
-            return format!("⚠️ Не хватает денег. {bal}");
-        }
+        if let Err(e) = self.check_balance(amount) {return e;}
 
         let p = 1.0 - bet.risk();
         let edge = 0.99;
