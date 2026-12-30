@@ -1797,7 +1797,7 @@ dependencies = [
 
 [[package]]
 name = "tg-casino-bot"
-version = "2.3.0"
+version = "2.3.1"
 dependencies = [
  "env_logger",
  "log",

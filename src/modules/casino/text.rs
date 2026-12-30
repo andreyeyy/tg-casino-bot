@@ -1,7 +1,10 @@
 
 pub const WELCOME: &str = "👋 Привет! Твой баланс: $0.\nТыкай /gain чтоб получить денег!";
 
-pub const USAGE: &str = "⚠️ Использование команды:\n/bet [сумма] [риск]";
+pub const BET_USAGE: &str = "⚠️ Использование команды:\n/bet [сумма] [риск]";
+pub const ALL_USAGE: &str = "⚠️ Использование команды:\n/all [риск]";
+pub const HALF_USAGE: &str = "⚠️ Использование команды:\n/half [риск]";
+
 pub const USER_NOT_FOUND: &str = "⚠️ Пользователь не найден";
 pub const MIN_BET_AMOUNT: &str = "⚠️ Минимальная ставка это $1.";
 pub const INVALID_RISK: &str = "⚠️ Риск должен быть от 20 до 99\n(20 = маленький риск, 99 = большой риск)";

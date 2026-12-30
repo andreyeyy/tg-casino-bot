@@ -24,6 +24,11 @@ enum CasinoCommand {
     #[command(aliases = ["b"])]
     Bet{args: String},
 
+    #[command(aliases = ["a"])]
+    All{risk: String},
+
+    Half{risk: String},
+
     #[command(aliases = ["g"])]
     Gain,
 
@@ -112,9 +117,21 @@ async fn handle(bot: Bot,
                 match BetConfiguration::parse(&args) {
                     Ok(bet_config) => user.bet(bet_config),
                     Err(error_message) => error_message,
-
                 }
             }
+            CasinoCommand::All{risk}=> {
+                match BetConfiguration::all(&risk) {
+                    Ok(bet_config) => user.bet(bet_config),
+                    Err(error_message) => error_message,
+                }
+            }
+            CasinoCommand::Half{risk}=> {
+                match BetConfiguration::half(&risk) {
+                    Ok(bet_config) => user.bet(bet_config),
+                    Err(error_message) => error_message,
+                }
+            }
+
             CasinoCommand::Share{args} => {
                 match args.parse::<i64>() {
                     Ok(amount) => db.share(sender.id.0, amount).expect("User is in database"),
