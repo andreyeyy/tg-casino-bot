@@ -141,15 +141,7 @@ impl UserDatabase {
             recepient.balance += user_receive_amount;
         }
 
-        let mut recepient_names = recepients.iter()
-            .map(|id| self.users[id].name())
-            .collect::<Vec<_>>();
-
-        recepient_names.sort();
-
-        let recepient_names_list = recepient_names.join(", ");
-
-        Some(format!("🟩 Раздано каждому по {}:\n{recepient_names_list}", text::format_money(user_receive_amount)))
+        Some(format!("✅ Раздано {} игрокам по {}.", recepients_count, text::format_money(user_receive_amount)))
     }
 
     /// Returns the user who has the given handle

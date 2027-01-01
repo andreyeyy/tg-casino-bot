@@ -97,7 +97,7 @@ mod tests {
 
         let mut total_amount = 0;
 
-        for i in 0..N_GAINS{
+        for _ in 0..N_GAINS{
             total_amount += old_gain_amount();
         }
 
@@ -116,7 +116,7 @@ mod tests {
         let mut total_amount = 0;
         let mut total_timeout_seconds = 0;
 
-        for i in 0..N_GAINS{
+        for _ in 0..N_GAINS{
             let tier = GainTier::random();
 
             total_amount += tier.reward().amount;
